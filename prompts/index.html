@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提示词收藏</title>
+<meta name="description" content="一个极简的提示词收集本：粘贴、标注出处、随时复制。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✳️</text></svg>">
+<style>
+  :root {
+    --bg: #fbfbfa;
+    --surface: #ffffff;
+    --border: #e7e5e1;
+    --border-strong: #d6d3cd;
+    --text: #1e1c1a;
+    --muted: #86827b;
+    --faint: #a5a19a;
+    --accent: #b8552e;
+    --accent-soft: #f5ece7;
+    --code-bg: #f7f6f4;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171614;
+      --surface: #1f1e1b;
+      --border: #322f2b;
+      --border-strong: #454138;
+      --text: #eceae6;
+      --muted: #948f86;
+      --faint: #726d65;
+      --accent: #e08a5f;
+      --accent-soft: #2c231d;
+      --code-bg: #191816;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  a { color: inherit; }
+
+  .wrap { max-width: 780px; margin: 0 auto; padding: 0 20px 96px; }
+
+  /* ---------- header ---------- */
+  header { padding: 56px 0 24px; }
+  h1 {
+    font-size: 21px; font-weight: 600; letter-spacing: -.01em;
+    margin: 0 0 4px; display: flex; align-items: baseline; gap: 10px;
+  }
+  h1 .count { font-size: 13px; font-weight: 400; color: var(--faint); letter-spacing: 0; }
+  .tagline { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+  /* ---------- toolbar ---------- */
+  .toolbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; gap: 8px; align-items: center;
+    padding: 12px 0;
+    background: linear-gradient(var(--bg) 78%, transparent);
+  }
+  .search {
+    flex: 1; min-width: 0; position: relative;
+  }
+  .search input {
+    width: 100%; padding: 9px 12px 9px 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    outline: none; transition: border-color .15s;
+  }
+  .search input:focus { border-color: var(--border-strong); }
+  .search svg {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; stroke: var(--faint); fill: none; stroke-width: 2;
+  }
+  .search kbd {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font-family: ui-monospace, monospace; font-size: 11px; color: var(--faint);
+    border: 1px solid var(--border); border-radius: 4px; padding: 0 5px;
+    pointer-events: none;
+  }
+  .search input:focus ~ kbd, .search input:not(:placeholder-shown) ~ kbd { display: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 14px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border);
+    cursor: pointer; white-space: nowrap;
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--border-strong); }
+  .btn-primary {
+    background: var(--text); color: var(--bg); border-color: var(--text);
+  }
+  .btn-primary:hover { opacity: .85; border-color: var(--text); }
+  .btn-ghost {
+    background: none; border-color: transparent; color: var(--muted);
+    padding: 6px 9px; font-size: 13px;
+  }
+  .btn-ghost:hover { background: var(--code-bg); border-color: transparent; color: var(--text); }
+
+  /* ---------- tag filter ---------- */
+  .tagbar {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 4px 0 16px;
+  }
+  .tagbar:empty { display: none; }
+  .chip {
+    font-size: 12.5px; padding: 3px 10px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--muted); cursor: pointer; transition: all .15s;
+  }
+  .chip:hover { border-color: var(--border-strong); color: var(--text); }
+  .chip.on {
+    background: var(--accent-soft); border-color: transparent; color: var(--accent);
+  }
+
+  /* ---------- cards ---------- */
+  .list { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    transition: border-color .15s;
+  }
+  .card:hover { border-color: var(--border-strong); }
+  .card-head {
+    display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px;
+  }
+  .card-title { font-weight: 600; font-size: 15.5px; flex: 1; min-width: 0; word-break: break-word; }
+  .card-actions { display: flex; gap: 2px; flex-shrink: 0; margin: -4px -6px 0 0; }
+
+  .meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+    font-size: 12.5px; color: var(--faint); margin-bottom: 10px;
+  }
+  .meta a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+  .meta a:hover { color: var(--accent); border-color: var(--accent); }
+  .meta .dot { color: var(--border-strong); }
+  .meta .tag {
+    color: var(--muted); background: var(--code-bg);
+    padding: 1px 7px; border-radius: 999px; cursor: pointer;
+  }
+  .meta .tag:hover { color: var(--accent); }
+
+  .body {
+    position: relative;
+    background: var(--code-bg);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13px; line-height: 1.65;
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 180px; overflow: hidden;
+  }
+  .body.expanded { max-height: none; }
+  .body:not(.expanded).clipped::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px;
+    background: linear-gradient(transparent, var(--code-bg));
+  }
+  .more {
+    display: none; margin-top: 6px;
+    background: none; border: 0; padding: 0;
+    color: var(--muted); font-size: 12.5px; cursor: pointer;
+  }
+  .more:hover { color: var(--accent); }
+  .more.show { display: block; }
+
+  /* ---------- empty ---------- */
+  .empty {
+    text-align: center; padding: 72px 20px; color: var(--faint);
+  }
+  .empty p { margin: 0 0 6px; }
+  .empty .big { font-size: 15px; color: var(--muted); }
+
+  /* ---------- dialog ---------- */
+  dialog {
+    width: min(640px, calc(100vw - 32px));
+    padding: 0; border: 1px solid var(--border);
+    border-radius: 14px; background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.32); backdrop-filter: blur(2px); }
+  .dlg-body { padding: 22px 24px; }
+  .dlg-title { font-size: 16px; font-weight: 600; margin: 0 0 18px; }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px;
+  }
+  .field input, .field textarea {
+    width: 100%; padding: 9px 11px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; outline: none; transition: border-color .15s;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--border-strong); }
+  .field textarea {
+    min-height: 200px; resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.6;
+  }
+  .row { display: flex; gap: 12px; }
+  .row .field { flex: 1; min-width: 0; }
+  .dlg-foot {
+    display: flex; align-items: center; gap: 8px;
+    padding: 14px 24px; border-top: 1px solid var(--border);
+  }
+  .dlg-foot .spacer { flex: 1; }
+  .hint { font-size: 12px; color: var(--faint); }
+
+  /* ---------- footer ---------- */
+  footer {
+    margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center;
+    font-size: 12.5px; color: var(--faint);
+  }
+  footer button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  footer button:hover { color: var(--accent); text-decoration: underline; }
+  footer .spacer { flex: 1; }
+
+  /* ---------- toast ---------- */
+  #toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px);
+    background: var(--text); color: var(--bg);
+    padding: 8px 16px; border-radius: 999px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+    z-index: 100;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .icon { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8;
+          stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  @media (max-width: 560px) {
+    header { padding-top: 36px; }
+    .wrap { padding: 0 14px 80px; }
+    .btn span.label { display: none; }
+    .btn { padding: 9px 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>提示词收藏 <span class="count" id="count"></span></h1>
+    <p class="tagline">粘贴、标注出处、随时复制。</p>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="搜索标题、内容、出处、标签…" autocomplete="off">
+      <kbd>/</kbd>
+    </div>
+    <button class="btn btn-primary" id="new">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="label">新增</span>
+    </button>
+  </div>
+
+  <div class="tagbar" id="tagbar"></div>
+
+  <div class="list" id="list"></div>
+
+  <footer>
+    <span id="stat"></span>
+    <span class="spacer"></span>
+    <button id="export">导出 JSON</button>
+    <button id="import">导入</button>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+  </footer>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <div class="dlg-body">
+      <h2 class="dlg-title" id="dlgTitle">新增提示词</h2>
+      <div class="field">
+        <label for="f-title">标题</label>
+        <input id="f-title" required placeholder="例如：论文润色">
+      </div>
+      <div class="field">
+        <label for="f-content">提示词内容</label>
+        <textarea id="f-content" required placeholder="把提示词粘贴到这里…"></textarea>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="f-source">出处</label>
+          <input id="f-source" placeholder="作者 / 网站 / 书名">
+        </div>
+        <div class="field">
+          <label for="f-url">出处链接</label>
+          <input id="f-url" type="url" placeholder="https://">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-tags">标签</label>
+        <input id="f-tags" placeholder="写作, 编程, 翻译（逗号分隔）">
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <span class="hint" id="dlgHint"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="cancel">取消</button>
+      <button type="submit" class="btn btn-primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'prompts.v1';
+  var items = [];
+  var activeTag = null;
+  var editingId = null;
+
+  var $ = function (sel) { return document.querySelector(sel); };
+  var listEl = $('#list'), tagbarEl = $('#tagbar'), qEl = $('#q');
+  var dlg = $('#dlg'), form = $('#form');
+
+  /* ---------------- storage ---------------- */
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      items = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(items)) items = [];
+    } catch (e) {
+      items = [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch (e) {
+      toast('保存失败：浏览器存储空间已满');
+    }
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* ---------------- helpers ---------------- */
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function safeUrl(u) {
+    if (!u) return '';
+    var t = String(u).trim();
+    return /^https?:\/\//i.test(t) ? t : '';
+  }
+
+  function host(u) {
+    try { return new URL(u).hostname.replace(/^www\./, ''); }
+    catch (e) { return u; }
+  }
+
+  function fmtDate(ts) {
+    var d = new Date(ts);
+    if (isNaN(d)) return '';
+    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      ok ? resolve() : reject();
+    });
+  }
+
+  /* ---------------- filtering ---------------- */
+
+  function visible() {
+    var q = qEl.value.trim().toLowerCase();
+    return items.filter(function (it) {
+      if (activeTag && (it.tags || []).indexOf(activeTag) === -1) return false;
+      if (!q) return true;
+      var hay = [it.title, it.content, it.source, it.url]
+        .concat(it.tags || []).join(' ').toLowerCase();
+      return q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+    });
+  }
+
+  /* ---------------- rendering ---------------- */
+
+  function renderTags() {
+    var counts = {};
+    items.forEach(function (it) {
+      (it.tags || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
+    });
+    var names = Object.keys(counts).sort(function (a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b, 'zh');
+    });
+    tagbarEl.innerHTML = names.map(function (t) {
+      return '<button class="chip' + (activeTag === t ? ' on' : '') +
+             '" data-tag="' + esc(t) + '">' + esc(t) +
+             ' <span style="opacity:.55">' + counts[t] + '</span></button>';
+    }).join('');
+  }
+
+  function cardHtml(it) {
+    var url = safeUrl(it.url);
+    var meta = [];
+
+    if (it.source) {
+      meta.push(url
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.source) + '</a>'
+        : '<span>' + esc(it.source) + '</span>');
+    } else if (url) {
+      meta.push('<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(host(url)) + '</a>');
+    } else {
+      meta.push('<span style="opacity:.7">未标注出处</span>');
+    }
+
+    if (it.createdAt) meta.push('<span class="dot">·</span><span>' + fmtDate(it.createdAt) + '</span>');
+
+    (it.tags || []).forEach(function (t) {
+      meta.push('<span class="tag" data-tag="' + esc(t) + '">' + esc(t) + '</span>');
+    });
+
+    return '' +
+      '<article class="card" data-id="' + esc(it.id) + '">' +
+        '<div class="card-head">' +
+          '<div class="card-title">' + esc(it.title || '未命名') + '</div>' +
+          '<div class="card-actions">' +
+            '<button class="btn btn-ghost" data-act="copy" title="复制">复制</button>' +
+            '<button class="btn btn-ghost" data-act="edit" title="编辑">编辑</button>' +
+            '<button class="btn btn-ghost" data-act="del" title="删除">删除</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="meta">' + meta.join('') + '</div>' +
+        '<div class="body">' + esc(it.content) + '</div>' +
+        '<button class="more" data-act="more">展开全文</button>' +
+      '</article>';
+  }
+
+  function render() {
+    var rows = visible();
+
+    $('#count').textContent = items.length ? items.length + ' 条' : '';
+    $('#stat').textContent = items.length
+      ? (rows.length === items.length
+          ? '共 ' + items.length + ' 条，保存在此浏览器本地'
+          : '匹配 ' + rows.length + ' / ' + items.length + ' 条')
+      : '';
+
+    renderTags();
+
+    if (!rows.length) {
+      listEl.innerHTML = items.length
+        ? '<div class="empty"><p class="big">没有匹配的提示词</p><p>换个关键词试试</p></div>'
+        : '<div class="empty"><p class="big">还没有收藏任何提示词</p>' +
+          '<p>点右上角「新增」，把提示词粘贴进来。</p></div>';
+      return;
+    }
+
+    listEl.innerHTML = rows.map(cardHtml).join('');
+
+    // 内容超高时才显示「展开全文」
+    listEl.querySelectorAll('.card').forEach(function (card) {
+      var body = card.querySelector('.body');
+      if (body.scrollHeight > body.clientHeight + 4) {
+        body.classList.add('clipped');
+        card.querySelector('.more').classList.add('show');
+      }
+    });
+  }
+
+  /* ---------------- dialog ---------------- */
+
+  function openDialog(item) {
+    editingId = item ? item.id : null;
+    $('#dlgTitle').textContent = item ? '编辑提示词' : '新增提示词';
+    $('#dlgHint').textContent = item && item.updatedAt
+      ? '更新于 ' + fmtDate(item.updatedAt) : '';
+    $('#f-title').value = item ? (item.title || '') : '';
+    $('#f-content').value = item ? (item.content || '') : '';
+    $('#f-source').value = item ? (item.source || '') : '';
+    $('#f-url').value = item ? (item.url || '') : '';
+    $('#f-tags').value = item ? (item.tags || []).join(', ') : '';
+    dlg.showModal();
+    setTimeout(function () { $('#f-title').focus(); }, 30);
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var now = Date.now();
+    var tags = $('#f-tags').value.split(/[,，]/)
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean)
+      .filter(function (t, i, a) { return a.indexOf(t) === i; });
+
+    var data = {
+      title: $('#f-title').value.trim(),
+      content: $('#f-content').value.replace(/\s+$/, ''),
+      source: $('#f-source').value.trim(),
+      url: $('#f-url').value.trim(),
+      tags: tags,
+      updatedAt: now
+    };
+
+    if (!data.content) { toast('提示词内容不能为空'); return; }
+
+    if (editingId) {
+      var idx = items.findIndex(function (x) { return x.id === editingId; });
+      if (idx > -1) items[idx] = Object.assign({}, items[idx], data);
+    } else {
+      data.id = uid();
+      data.createdAt = now;
+      items.unshift(data);
+    }
+
+    save();
+    dlg.close();
+    render();
+    toast(editingId ? '已更新' : '已保存');
+  });
+
+  $('#cancel').addEventListener('click', function () { dlg.close(); });
+  $('#new').addEventListener('click', function () { openDialog(null); });
+
+  // Cmd/Ctrl+Enter 提交
+  form.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  /* ---------------- list interactions ---------------- */
+
+  listEl.addEventListener('click', function (e) {
+    var tagBtn = e.target.closest('.tag');
+    if (tagBtn) {
+      activeTag = activeTag === tagBtn.dataset.tag ? null : tagBtn.dataset.tag;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var card = btn.closest('.card');
+    var id = card.dataset.id;
+    var item = items.find(function (x) { return x.id === id; });
+    var act = btn.dataset.act;
+
+    if (act === 'more') {
+      var body = card.querySelector('.body');
+      var open = body.classList.toggle('expanded');
+      btn.textContent = open ? '收起' : '展开全文';
+      return;
+    }
+    if (!item) return;
+
+    if (act === 'copy') {
+      copy(item.content).then(function () {
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = '复制'; }, 1200);
+      }, function () { toast('复制失败，请手动选择文本'); });
+    } else if (act === 'edit') {
+      openDialog(item);
+    } else if (act === 'del') {
+      if (!confirm('删除「' + (item.title || '未命名') + '」？此操作无法撤销。')) return;
+      items = items.filter(function (x) { return x.id !== id; });
+      save();
+      render();
+      toast('已删除');
+    }
+  });
+
+  tagbarEl.addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    activeTag = activeTag === chip.dataset.tag ? null : chip.dataset.tag;
+    render();
+  });
+
+  qEl.addEventListener('input', render);
+
+  /* ---------------- import / export ---------------- */
+
+  $('#export').addEventListener('click', function () {
+    if (!items.length) { toast('还没有可导出的内容'); return; }
+    var blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'prompts-' + fmtDate(Date.now()) + '.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  $('#import').addEventListener('click', function () { $('#file').click(); });
+
+  $('#file').addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var incoming;
+      try { incoming = JSON.parse(reader.result); }
+      catch (err) { toast('文件解析失败，不是有效的 JSON'); return; }
+      if (!Array.isArray(incoming)) { toast('格式不对：应为数组'); return; }
+
+      var have = {};
+      items.forEach(function (x) { have[x.id] = true; });
+      var added = 0;
+      incoming.forEach(function (x) {
+        if (!x || typeof x.content !== 'string') return;
+        if (x.id && have[x.id]) return;
+        items.push({
+          id: x.id || uid(),
+          title: String(x.title || ''),
+          content: x.content,
+          source: String(x.source || ''),
+          url: String(x.url || ''),
+          tags: Array.isArray(x.tags) ? x.tags.map(String) : [],
+          createdAt: x.createdAt || Date.now(),
+          updatedAt: x.updatedAt || x.createdAt || Date.now()
+        });
+        added++;
+      });
+      items.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      save();
+      render();
+      toast(added ? '导入 ' + added + ' 条' : '没有新增内容（已存在）');
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  /* ---------------- keyboard ---------------- */
+
+  document.addEventListener('keydown', function (e) {
+    if (dlg.open) return;
+    var inField = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (e.key === '/' && !inField) { e.preventDefault(); qEl.focus(); }
+    else if (e.key === 'n' && !inField && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openDialog(null); }
+    else if (e.key === 'Escape' && inField) { qEl.value = ''; qEl.blur(); render(); }
+  });
+
+  /* ---------------- init ---------------- */
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
