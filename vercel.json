@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "echo 'no dependencies to install'",
-  "buildCommand": "echo 'static site, nothing to build'",
-  "outputDirectory": "prompts",
+  "installCommand": "echo '无依赖，跳过安装'",
+  "buildCommand": "echo '纯静态页面，无需构建'",
+  "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
