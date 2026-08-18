@@ -1,13 +1,86 @@
-# Your GitHub Learning Lab Repository for Introducing GitHub
+# 提示词收藏
 
-Welcome to **your** repository for your GitHub Learning Lab course. This repository will be used during the different activities that I will be guiding you through. See a word you don't understand? We've included an emoji 📖 next to some key terms. Click on it to see its definition.
+一个极简的提示词收集站。把收集来的提示词粘贴进去、标注出处，以后一键复制拿去用。
 
-Oh! I haven't introduced myself...
+- **单文件**：整站就是一个 `index.html`，HTML + CSS + 原生 JS，零依赖、无需构建
+- **不联网**：页面不发任何网络请求，数据只存在你自己的浏览器里
+- **干净**：极简排版，深色模式跟随系统
 
-I'm the GitHub Learning Lab bot and I'm here to help guide you in your journey to learn and master the various topics covered in this course. I will be using Issue and Pull Request comments to communicate with you. In fact, I already added an issue for you to check out.
+双击 `index.html` 就能用，也可以部署到 Vercel（见下方「部署」）。
 
-![issue tab](https://lab.github.com/public/images/issue_tab.png)
+## 功能
 
-I'll meet you over there, can't wait to get started!
+| 功能 | 说明 |
+| --- | --- |
+| 新增 / 编辑 / 删除 | 标题、内容、出处、出处链接、标签 |
+| 一键复制 | 复制的是提示词原文，不含标题和出处 |
+| 搜索 | 空格分词，多词为「与」关系；标题、内容、出处、标签全命中 |
+| 标签筛选 | 点顶部标签或卡片上的标签即可筛选，再点一次取消 |
+| 长文折叠 | 超过一屏的提示词自动折叠，可展开全文 |
+| 导出 / 导入 | JSON 格式，按 `id` 去重，可用于备份和换设备 |
+| 深色模式 | 跟随系统 |
 
-This course is using the :sparkles: open source project [reveal.js](https://github.com/hakimel/reveal.js/). In some cases we’ve made changes to the history so it would behave during class, so head to the original project repo to learn more about the cool people behind this project.
+## 快捷键
+
+| 键 | 作用 |
+| --- | --- |
+| `/` | 聚焦搜索框 |
+| `n` | 新增提示词 |
+| `Esc` | 清空搜索 / 关闭弹窗 |
+| `Ctrl` / `Cmd` + `Enter` | 在编辑弹窗内保存 |
+
+## 部署
+
+仓库根目录的 `vercel.json` 已经配好，导入 Vercel 后开箱即用，**不需要在网页上改任何设置**：
+
+1. 打开 https://vercel.com/new
+2. **Import Git Repository** → 授权并选中本仓库
+3. 什么都不用改，直接点 **Deploy**
+
+`vercel.json` 做的事：
+
+- 跳过安装和构建 —— 纯静态页面，没有依赖也不需要编译
+- 一组安全响应头：CSP、`X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`
+
+CSP 只允许页面内联的样式和脚本、以及 `data:` 图标，禁止一切外部请求。
+页面本身不发任何网络请求，所以这条策略不影响功能（复制、导出、导入都正常）。
+
+之后每次推送到默认分支都会自动重新部署；其他分支和 PR 会拿到独立的预览地址。
+想绑自定义域名：Vercel 项目 → Settings → Domains。
+
+> 注意：私有仓库的 GitHub Pages 需要付费套餐，所以本项目推荐用 Vercel 部署。
+
+## 数据存在哪
+
+数据保存在**当前浏览器的 localStorage** 里，不上传任何服务器。因此：
+
+- 换浏览器、换设备、清理浏览器数据都会看不到原来的内容；
+- 想长期保存或同步，请定期点「导出 JSON」备份，在新设备上「导入」即可；
+- 导出的 JSON 也可以直接提交进本仓库当作备份。
+
+如果需要跨设备自动同步，那要引入后端或改成把提示词以文件形式提交进仓库，是另一套做法。
+
+## 数据格式
+
+```json
+[
+  {
+    "id": "lz8k2p3a9",
+    "title": "中文论文润色",
+    "content": "你是一位资深的学术编辑……",
+    "source": "某某",
+    "url": "https://example.com/article",
+    "tags": ["写作", "学术"],
+    "createdAt": 1755300000000,
+    "updatedAt": 1755300000000
+  }
+]
+```
+
+导入时只有 `content` 是必需的，其余字段缺失会自动补默认值。
+
+## 安全性
+
+所有用户输入在渲染前都做 HTML 转义，出处链接只接受 `http(s)://` 开头的地址。
+粘贴含 `<script>`、`<img onerror=…>` 的内容会显示为纯文本，
+`javascript:` 开头的出处不会渲染成可点链接。
